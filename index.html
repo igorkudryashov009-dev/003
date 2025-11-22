@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AuditScan Pro V3</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-sub: #64748b;
+            --border: #e2e8f0;
+            --nav-height: 60px;
+        }
+
+        /* Dark Mode Variables */
+        body.dark-mode {
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f1f5f9;
+            --text-sub: #94a3b8;
+            --border: #334155;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0 0 var(--nav-height) 0; /* Padding for bottom nav */
+            transition: background 0.3s, color 0.3s;
+        }
+
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+
+        /* Header */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .theme-toggle {
+            background: none; border: none; color: var(--text); font-size: 20px; cursor: pointer;
+        }
+
+        /* Input Area */
+        .search-wrapper {
+            position: relative;
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .code-input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            color: var(--text);
+            font-family: monospace;
+            font-size: 16px;
+            outline: none;
+        }
+        .btn {
+            border: none; padding: 0 20px; border-radius: 12px; 
+            font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-danger { background: #ef4444; color: white; }
+
+        /* Camera Viewport */
+        #reader {
+            border-radius: 16px; overflow: hidden; margin-bottom: 20px; 
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.2); display: none;
+        }
+
+        /* Product Card */
+        .product-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            display: none;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        .prod-header { display: flex; gap: 15px; margin-bottom: 15px; }
+        .prod-img { width: 80px; height: 80px; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid var(--border); }
+        
+        /* Scores Grid */
+        .scores-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .score-box {
+            background: var(--bg); padding: 10px; border-radius: 8px; text-align: center;
+        }
+        .score-val { font-weight: 900; font-size: 18px; display: block; }
+        .score-label { font-size: 11px; text-transform: uppercase; color: var(--text-sub); }
+
+        /* History List */
+        .history-list { list-style: none; padding: 0; margin: 0; }
+        .history-item {
+            background: var(--card-bg);
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid var(--border);
+        }
+        .history-info div { font-size: 14px; font-weight: 600; }
+        .history-info small { font-size: 12px; color: var(--text-sub); font-family: monospace; }
+
+        /* Bottom Nav */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            height: var(--nav-height);
+            background: var(--card-bg);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 100;
+        }
+        .nav-btn {
+            background: none; border: none;
+            flex: 1; height: 100%;
+            color: var(--text-sub);
+            font-size: 12px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+        }
+        .nav-btn.active { color: var(--primary); }
+        .nav-btn i { font-size: 20px; }
+
+        /* Utility */
+        .hidden { display: none !important; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Badges colors */
+        .grade-a { color: #038141; } .grade-b { color: #85BB2F; } .grade-c { color: #FECB02; }
+        .grade-d { color: #EE8100; } .grade-e { color: #E63E11; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="mainView">
+    <div class="top-bar">
+        <h2 style="margin:0">📦 AuditScan Pro</h2>
+        <button class="theme-toggle" onclick="toggleTheme()"><i class="fas fa-moon"></i></button>
+    </div>
+
+    <div id="reader"></div>
+
+    <div class="search-wrapper">
+        <button class="btn btn-primary" onclick="toggleCamera()" id="camToggleBtn" style="padding: 0 15px;">
+            <i class="fas fa-camera"></i>
+        </button>
+        <input type="text" id="barcodeInput" class="code-input" placeholder="Сканируйте или введите..." inputmode="numeric">
+        <button class="btn btn-primary" onclick="manualSearch()"><i class="fas fa-arrow-right"></i></button>
+    </div>
+
+    <div id="loader" class="hidden" style="text-align: center; padding: 20px; color: var(--text-sub);">
+        <i class="fas fa-circle-notch fa-spin fa-2x"></i><br>Запрос в глобальную базу...
+    </div>
+
+    <div id="resultCard" class="product-card">
+        <div class="prod-header">
+            <img id="resImg" src="" class="prod-img">
+            <div>
+                <small id="resBrand" style="color: var(--primary); font-weight: bold;">BRAND</small>
+                <div id="resName" style="font-weight: 700; font-size: 18px; line-height: 1.2; margin-top: 4px;">Название</div>
+                <small id="resCode" style="font-family: monospace; color: var(--text-sub);">CODE</small>
+            </div>
+        </div>
+
+        <div class="scores-grid">
+            <div class="score-box">
+                <span class="score-val" id="resNutri">--</span>
+                <span class="score-label">Nutri-Score</span>
+            </div>
+            <div class="score-box">
+                <span class="score-val" id="resEco">--</span>
+                <span class="score-label">Eco-Score</span>
+            </div>
+            <div class="score-box">
+                <span class="score-val" id="resNova">--</span>
+                <span class="score-label">NOVA Group</span>
+            </div>
+        </div>
+
+        <div style="margin-top: 15px; font-size: 14px;">
+            <div style="margin-bottom: 8px;"><i class="fas fa-globe"></i> <b>Страна:</b> <span id="resCountry">---</span></div>
+            <div style="margin-bottom: 8px;"><i class="fas fa-allergies"></i> <b>Аллергены:</b> <span id="resAllergens" style="color: #ef4444;">---</span></div>
+        </div>
+
+        <button onclick="addToHistoryAndReset()" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 15px;">
+            <i class="fas fa-save"></i> Сохранить и продолжить
+        </button>
+    </div>
+</div>
+
+<div class="container hidden" id="historyView">
+    <div class="top-bar">
+        <h2 style="margin:0">История (<span id="historyCount">0</span>)</h2>
+        <button class="btn btn-primary" onclick="exportToCSV()" style="font-size: 12px;">
+            <i class="fas fa-file-csv"></i> CSV
+        </button>
+    </div>
+    <div style="text-align: right; margin-bottom: 10px;">
+        <a href="#" onclick="clearHistory()" style="color: #ef4444; font-size: 12px; text-decoration: none;">Очистить всё</a>
+    </div>
+    <ul id="historyList" class="history-list"></ul>
+</div>
+
+<nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('scan')" id="nav-scan">
+        <i class="fas fa-qrcode"></i>
+        <span>Сканер</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('history')" id="nav-history">
+        <i class="fas fa-history"></i>
+        <span>История</span>
+    </button>
+</nav>
+
+<script>
+    // --- 1. Global State & Config ---
+    let html5QrcodeScanner = null;
+    let isCameraOn = false;
+    let currentProductData = null;
+
+    // Audio Context для профессионального "бипа" без внешних файлов
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playBeep() {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(1200, audioCtx.currentTime);
+        oscillator.frequency.exponentialRampToValueAtTime(500, audioCtx.currentTime + 0.1);
+        gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+        oscillator.start();
+        oscillator.stop(audioCtx.currentTime + 0.15);
+        
+        // Haptic feedback (вибрация) для мобильных
+        if (navigator.vibrate) navigator.vibrate(50); 
+    }
+
+    // --- 2. API & Processing ---
+    const getCountry = (code) => {
+        // Упрощенная карта префиксов GS1
+        const p = parseInt(code.substring(0,3));
+        if(p>=0&&p<=19) return "🇺🇸/🇨🇦 США-Канада";
+        if(p>=30&&p<=37) return "🇫🇷 Франция";
+        if(p>=40&&p<=44) return "🇩🇪 Германия";
+        if(p>=460&&p<=469) return "🇷🇺 Россия";
+        if(p==481) return "🇧🇾 Беларусь";
+        if(p==482) return "🇺🇦 Украина";
+        if(p>=690&&p<=699) return "🇨🇳 Китай";
+        if(p>=800&&p<=839) return "🇮🇹 Италия";
+        return "🌏 Глобальный";
+    };
+
+    async function fetchProduct(barcode) {
+        toggleLoader(true);
+        document.getElementById('resultCard').style.display = 'none';
+        
+        try {
+            const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
+            const data = await res.json();
+            
+            // Парсинг данных
+            const p = data.product || {};
+            const found = data.status === 1;
+
+            currentProductData = {
+                code: barcode,
+                name: p.product_name || "Неизвестный товар",
+                brand: p.brands || "---",
+                img: p.image_front_small_url || "https://via.placeholder.com/100?text=No+Img",
+                country: getCountry(barcode),
+                nutri: (p.nutriscore_grade || "?").toUpperCase(),
+                eco: (p.ecoscore_grade || "?").toUpperCase(),
+                nova: p.nova_group || "?",
+                allergens: p.allergens_from_ingredients || "",
+                timestamp: new Date().toLocaleString()
+            };
+
+            renderProduct(currentProductData);
+            if (found) playBeep();
+
+        } catch (e) {
+            alert("Ошибка соединения. Проверьте интернет.");
+        } finally {
+            toggleLoader(false);
+        }
+    }
+
+    function renderProduct(data) {
+        document.getElementById('resName').textContent = data.name;
+        document.getElementById('resBrand').textContent = data.brand;
+        document.getElementById('resCode').textContent = data.code;
+        document.getElementById('resCountry').textContent = data.country;
+        document.getElementById('resImg').src = data.img;
+        
+        // Окраска рейтингов
+        const setGradeColor = (id, grade) => {
+            const el = document.getElementById(id);
+            el.textContent = grade;
+            el.className = 'score-val'; // reset
+            if(['A','B','1'].includes(grade)) el.classList.add('grade-a');
+            else if(['C','2'].includes(grade)) el.classList.add('grade-c');
+            else if(['D','E','3','4'].includes(grade)) el.classList.add('grade-e');
+        };
+
+        setGradeColor('resNutri', data.nutri);
+        setGradeColor('resEco', data.eco);
+        setGradeColor('resNova', data.nova.toString());
+
+        const allgs = data.allergens.replace(/en:/g, '').replace(/_/g, ' ');
+        document.getElementById('resAllergens').textContent = allgs || "Не обнаружено";
+
+        document.getElementById('resultCard').style.display = 'block';
+    }
+
+    // --- 3. Camera Logic ---
+    function toggleCamera() {
+        const reader = document.getElementById('reader');
+        const btn = document.getElementById('camToggleBtn');
+        
+        if (isCameraOn) {
+            html5QrcodeScanner.stop().then(() => {
+                reader.style.display = 'none';
+                html5QrcodeScanner.clear();
+                isCameraOn = false;
+                btn.classList.remove('btn-danger');
+                btn.innerHTML = '<i class="fas fa-camera"></i>';
+            });
+        } else {
+            reader.style.display = 'block';
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+            
+            html5QrcodeScanner.start({ facingMode: "environment" }, config, (decodedText) => {
+                // Success callback
+                document.getElementById('barcodeInput').value = decodedText;
+                toggleCamera(); // Stop cam
+                fetchProduct(decodedText);
+            }).catch(err => {
+                alert("Ошибка доступа к камере. Нужен HTTPS.");
+            });
+            
+            isCameraOn = true;
+            btn.classList.add('btn-danger');
+            btn.innerHTML = '<i class="fas fa-stop"></i>';
+        }
+    }
+
+    // --- 4. History & Export ---
+    function getHistory() {
+        return JSON.parse(localStorage.getItem('scanHistory')) || [];
+    }
+
+    function addToHistoryAndReset() {
+        if (!currentProductData) return;
+        
+        const history = getHistory();
+        history.unshift(currentProductData); // Добавляем в начало
+        if (history.length > 50) history.pop(); // Храним только последние 50
+        
+        localStorage.setItem('scanHistory', JSON.stringify(history));
+        
+        // Сброс UI
+        document.getElementById('resultCard').style.display = 'none';
+        document.getElementById('barcodeInput').value = '';
+        currentProductData = null;
+        alert("Сохранено в историю!");
+    }
+
+    function renderHistoryList() {
+        const history = getHistory();
+        const list = document.getElementById('historyList');
+        document.getElementById('historyCount').textContent = history.length;
+        list.innerHTML = '';
+
+        history.forEach(item => {
+            const li = document.createElement('li');
+            li.className = 'history-item';
+            li.innerHTML = `
+                <div class="history-info">
+                    <div>${item.name}</div>
+                    <small>${item.brand} • ${item.code}</small>
+                </div>
+                <div style="text-align:right">
+                    <span class="score-val grade-${item.nutri.toLowerCase()}">${item.nutri}</span>
+                </div>
+            `;
+            list.appendChild(li);
+        });
+    }
+
+    function exportToCSV() {
+        const history = getHistory();
+        if (!history.length) return alert("История пуста");
+
+        let csv = "Time,Barcode,Name,Brand,Country,NutriScore,EcoScore,NOVA\n";
+        history.forEach(row => {
+            // Экранирование запятых для CSV
+            const safeName = `"${row.name.replace(/"/g, '""')}"`;
+            csv += `${row.timestamp},${row.code},${safeName},"${row.brand}",${row.country},${row.nutri},${row.eco},${row.nova}\n`;
+        });
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "scan_report.csv";
+        link.click();
+    }
+
+    function clearHistory() {
+        if(confirm("Удалить всю историю?")) {
+            localStorage.removeItem('scanHistory');
+            renderHistoryList();
+        }
+    }
+
+    // --- 5. UI Helper Functions ---
+    function manualSearch() {
+        const val = document.getElementById('barcodeInput').value;
+        if(val.length > 2) fetchProduct(val);
+    }
+
+    function toggleLoader(show) {
+        document.getElementById('loader').classList.toggle('hidden', !show);
+    }
+
+    function switchTab(tab) {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`nav-${tab}`).classList.add('active');
+
+        if (tab === 'scan') {
+            document.getElementById('mainView').classList.remove('hidden');
+            document.getElementById('historyView').classList.add('hidden');
+        } else {
+            document.getElementById('mainView').classList.add('hidden');
+            document.getElementById('historyView').classList.remove('hidden');
+            if(isCameraOn) toggleCamera(); // Выключаем камеру если ушли с вкладки
+            renderHistoryList();
+        }
+    }
+
+    function toggleTheme() {
+        document.body.classList.toggle('dark-mode');
+        const isDark = document.body.classList.contains('dark-mode');
+        document.querySelector('.theme-toggle i').className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+    }
+</script>
+
+</body>
+</html>
